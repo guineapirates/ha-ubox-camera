@@ -1,0 +1,14 @@
+{
+  "domain": "ubox_camera",
+  "name": "UBox 4G Camera (P4P)",
+  "codeowners": [
+    "@guineapirates"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/guineapirates/ha-ubox-camera",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/guineapirates/ha-ubox-camera/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

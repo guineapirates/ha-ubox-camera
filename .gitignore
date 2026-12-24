@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.jpg
+*.jpeg
+*.h265
+*.h264
+*.hevc
+*.mp4
+*.bin
+*.log
+cameras.json
+.env
+.DS_Store

@@ -1,0 +1,154 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add UBox 4G Camera",
+        "description": "Choose how to add your camera. Cloud sign-in fetches UID & device password and enables Cloud Alarm Polling (0 KB extra 4G data), Battery %, and Online state. Your plaintext account password is never stored.",
+        "menu_options": {
+          "cloud": "UBox Cloud Auto-Discovery + Alarms (email & password)",
+          "manual": "Manual credentials (UID & 16-char device password, P4P only)"
+        }
+      },
+      "cloud": {
+        "title": "UBox Cloud Sign-In",
+        "description": "Sign in to portal.ubianet.com to look up your camera UID/device password and enable motion alarms, battery %, and online status.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "pick_device": {
+        "title": "Select Camera",
+        "description": "Choose which camera to configure.",
+        "data": {
+          "uid": "Camera"
+        }
+      },
+      "manual": {
+        "title": "Manual Camera Credentials",
+        "description": "Enter the camera name, 20-character UID, and 16-character device password.",
+        "data": {
+          "camera_name": "Camera name",
+          "uid": "Device UID",
+          "device_pwd": "Device password (16 chars)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure UBox Cloud Account",
+        "description": "Update your UBox cloud credentials (enables or refreshes cloud alarm polling, battery %, and online state; plaintext password is not stored).",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "settings": {
+        "title": "Snapshot Schedule & Data Estimate",
+        "description": "Current default estimate: ~{kb_per_request} KB/request, {daylight_hours} h daylight → ~{est_requests_per_day} req/day → **~{est_mb_per_month} MB/month**. You can fine-tune and preview changes anytime in Settings.",
+        "data": {
+          "stream_quality": "Image quality",
+          "capture_mode": "Capture window",
+          "daylight_interval_min": "Daylight interval (minutes)",
+          "night_interval_min": "Nighttime interval (minutes)",
+          "sun_elevation_offset": "Sun elevation offset (°)",
+          "enable_cloud_polling": "Enable cloud alarm polling (0 KB 4G data)",
+          "cloud_poll_interval_min": "Cloud alarm poll interval (minutes)",
+          "alarm_cooldown_sec": "Motion alarm cooldown (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to portal.ubianet.com.",
+      "invalid_auth": "Invalid UBox email or password.",
+      "invalid_device_pwd": "Device password must be exactly 16 characters.",
+      "invalid_uid": "Device UID must be 16–20 characters.",
+      "no_devices": "No cameras with a device password were found on this account.",
+      "unknown": "Unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This camera is already configured.",
+      "reconfigure_successful": "Reconfiguration was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Snapshot Scaling & Data Calculator",
+        "description": "Current estimate: ~{kb_per_request} KB/request × {est_requests_per_day} req/day ({daylight_hours} h daylight) = **~{est_mb_per_month} MB/month**. Adjust below and click Submit to preview the exact new monthly usage before saving.",
+        "data": {
+          "stream_quality": "Image quality",
+          "capture_mode": "Capture window",
+          "daylight_interval_min": "Daylight interval (minutes)",
+          "night_interval_min": "Nighttime interval (minutes)",
+          "sun_elevation_offset": "Sun elevation offset (°)",
+          "enable_cloud_polling": "Enable cloud alarm polling (0 KB 4G data)",
+          "cloud_poll_interval_min": "Cloud alarm poll interval (minutes)",
+          "alarm_cooldown_sec": "Motion alarm cooldown (seconds)"
+        }
+      },
+      "confirm": {
+        "title": "Confirm Monthly 4G Data Estimate",
+        "description": "Quality: **{quality_label}** (~{kb_per_request} KB/request)\nMode: **{capture_mode_label}** ({daylight_hours} h daylight)\nIntervals: daylight every **{daylight_interval_min} min**, night every **{night_interval_min} min**\nRequests/day: {day_reqs} daylight + {night_reqs} night = **{total_reqs}/day**\nEstimated usage: **{mb_per_day} MB/day** → **~{mb_per_month} MB/month**\n\nUncheck \"Save these settings\" to go back and adjust.",
+        "data": {
+          "save_changes": "Save these settings"
+        }
+      }
+    }
+  },
+  "selector": {
+    "stream_quality": {
+      "options": {
+        "hd": "HD — 2304×1296 (~185 KB/request)",
+        "sd": "SD — 640×360 (~50 KB/request)"
+      }
+    },
+    "capture_mode": {
+      "options": {
+        "daylight_only": "Daylight only",
+        "daylight_and_night": "Daylight and nighttime"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_request_data": {
+        "name": "Last request data"
+      },
+      "estimated_monthly_data": {
+        "name": "Estimated monthly data"
+      },
+      "monthly_data_used": {
+        "name": "Monthly data used"
+      },
+      "resolution": {
+        "name": "Snapshot resolution"
+      },
+      "last_snapshot": {
+        "name": "Last snapshot"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "last_alarm": {
+        "name": "Last alarm"
+      }
+    },
+    "binary_sensor": {
+      "motion_alarm": {
+        "name": "Motion alarm"
+      },
+      "online": {
+        "name": "Online"
+      }
+    },
+    "image": {
+      "last_alarm_image": {
+        "name": "Last alarm thumbnail"
+      }
+    },
+    "button": {
+      "capture_snapshot": {
+        "name": "Capture snapshot now"
+      }
+    }
+  }
+}

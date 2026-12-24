@@ -1,0 +1,15 @@
+capture_snapshot:
+  name: Capture snapshot
+  description: Wake the UBox 4G camera immediately and capture a fresh snapshot.
+  fields:
+    quality:
+      name: Quality
+      description: Optional stream quality override for this single snapshot.
+      required: false
+      selector:
+        select:
+          options:
+            - label: HD (2304x1296, ~185 KB)
+              value: hd
+            - label: SD (640x360, ~50 KB)
+              value: sd

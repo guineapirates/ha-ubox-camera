@@ -1,0 +1,154 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "UBox 4G-Kamera hinzufügen",
+        "description": "Wähle aus, wie die Kamera hinzugefügt werden soll. Der Cloud-Login liest UID & Gerätepasswort aus und aktiviert Cloud-Alarm-Abfragen (0 KB extra 4G-Daten), Akku-% und Online-Status. Das Klartext-Kontopasswort wird nicht gespeichert.",
+        "menu_options": {
+          "cloud": "UBox Cloud-Auto-Erkennung + Alarme (E-Mail & Passwort)",
+          "manual": "Manuelle Zugangsdaten (UID & 16-stelliges Gerätepasswort, nur P4P)"
+        }
+      },
+      "cloud": {
+        "title": "UBox Cloud-Anmeldung",
+        "description": "Melde dich bei portal.ubianet.com an, um Kamera-UID/Gerätepasswort abzurufen und Bewegungsalarme, Akku-% sowie Online-Status zu aktivieren.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        }
+      },
+      "pick_device": {
+        "title": "Kamera auswählen",
+        "description": "Wähle die Kamera aus, die eingerichtet werden soll.",
+        "data": {
+          "uid": "Kamera"
+        }
+      },
+      "manual": {
+        "title": "Manuelle Kamera-Zugangsdaten",
+        "description": "Gib den Kameranamen, die 20-stellige UID und das 16-stellige Gerätepasswort ein.",
+        "data": {
+          "camera_name": "Kameraname",
+          "uid": "Geräte-UID",
+          "device_pwd": "Gerätepasswort (16 Zeichen)"
+        }
+      },
+      "reconfigure": {
+        "title": "UBox Cloud-Konto neu konfigurieren",
+        "description": "Aktualisiere deine UBox Cloud-Zugangsdaten (aktiviert oder aktualisiert Alarm-Abfragen, Akku-% und Online-Status; das Klartext-Passwort wird nicht gespeichert).",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        }
+      },
+      "settings": {
+        "title": "Aufnahmeplan & Datenverbrauch",
+        "description": "Aktuelle Schätzung: ~{kb_per_request} KB/Abruf, {daylight_hours} h Tageslicht → ~{est_requests_per_day} Abrufe/Tag → **~{est_mb_per_month} MB/Monat**. Du kannst alles jederzeit in den Einstellungen anpassen und vorab berechnen.",
+        "data": {
+          "stream_quality": "Bildqualität",
+          "capture_mode": "Aufnahmezeitfenster",
+          "daylight_interval_min": "Intervall bei Tageslicht (Minuten)",
+          "night_interval_min": "Intervall bei Nacht (Minuten)",
+          "sun_elevation_offset": "Sonnenhöhe-Offset (°)",
+          "enable_cloud_polling": "Cloud-Alarm-Abfrage aktivieren (0 KB 4G-Daten)",
+          "cloud_poll_interval_min": "Cloud-Alarm-Intervall (Minuten)",
+          "alarm_cooldown_sec": "Bewegungsalarm-Abkühlzeit (Sekunden)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zu portal.ubianet.com fehlgeschlagen.",
+      "invalid_auth": "Ungültige UBox E-Mail oder Passwort.",
+      "invalid_device_pwd": "Das Gerätepasswort muss genau 16 Zeichen lang sein.",
+      "invalid_uid": "Die Geräte-UID muss 16–20 Zeichen lang sein.",
+      "no_devices": "Auf diesem Konto wurden keine Kameras mit Gerätepasswort gefunden.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+    },
+    "abort": {
+      "already_configured": "Diese Kamera ist bereits eingerichtet.",
+      "reconfigure_successful": "Neukonfiguration erfolgreich abgeschlossen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abruf-Skalierung & Datenrechner",
+        "description": "Aktuelle Schätzung: ~{kb_per_request} KB/Abruf × {est_requests_per_day} Abrufe/Tag ({daylight_hours} h Tageslicht) = **~{est_mb_per_month} MB/Monat**. Ändere die Werte und klicke auf Absenden, um den neuen Monatsverbrauch vor dem Speichern zu prüfen.",
+        "data": {
+          "stream_quality": "Bildqualität",
+          "capture_mode": "Aufnahmezeitfenster",
+          "daylight_interval_min": "Intervall bei Tageslicht (Minuten)",
+          "night_interval_min": "Intervall bei Nacht (Minuten)",
+          "sun_elevation_offset": "Sonnenhöhe-Offset (°)",
+          "enable_cloud_polling": "Cloud-Alarm-Abfrage aktivieren (0 KB 4G-Daten)",
+          "cloud_poll_interval_min": "Cloud-Alarm-Intervall (Minuten)",
+          "alarm_cooldown_sec": "Bewegungsalarm-Abkühlzeit (Sekunden)"
+        }
+      },
+      "confirm": {
+        "title": "Monatlichen 4G-Datenverbrauch bestätigen",
+        "description": "Qualität: **{quality_label}** (~{kb_per_request} KB/Abruf)\nModus: **{capture_mode_label}** ({daylight_hours} h Tageslicht)\nIntervalle: tagsüber alle **{daylight_interval_min} min**, nachts alle **{night_interval_min} min**\nAbrufe/Tag: {day_reqs} Tag + {night_reqs} Nacht = **{total_reqs}/Tag**\nGeschätzter Verbrauch: **{mb_per_day} MB/Tag** → **~{mb_per_month} MB/Monat**\n\nDeaktiviere \"Einstellungen speichern\", um zurückzugehen und anzupassen.",
+        "data": {
+          "save_changes": "Einstellungen speichern"
+        }
+      }
+    }
+  },
+  "selector": {
+    "stream_quality": {
+      "options": {
+        "hd": "HD — 2304×1296 (~185 KB/Abruf)",
+        "sd": "SD — 640×360 (~50 KB/Abruf)"
+      }
+    },
+    "capture_mode": {
+      "options": {
+        "daylight_only": "Nur bei Tageslicht",
+        "daylight_and_night": "Tageslicht und Nacht"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_request_data": {
+        "name": "Datenverbrauch letzter Abruf"
+      },
+      "estimated_monthly_data": {
+        "name": "Geschätzter Monatsverbrauch"
+      },
+      "monthly_data_used": {
+        "name": "Monatsverbrauch bisher"
+      },
+      "resolution": {
+        "name": "Snapshot-Auflösung"
+      },
+      "last_snapshot": {
+        "name": "Letzter Snapshot"
+      },
+      "battery": {
+        "name": "Akku"
+      },
+      "last_alarm": {
+        "name": "Letzter Alarm"
+      }
+    },
+    "binary_sensor": {
+      "motion_alarm": {
+        "name": "Bewegungsalarm"
+      },
+      "online": {
+        "name": "Online"
+      }
+    },
+    "image": {
+      "last_alarm_image": {
+        "name": "Letztes Alarm-Vorschaubild"
+      }
+    },
+    "button": {
+      "capture_snapshot": {
+        "name": "Snapshot jetzt aufnehmen"
+      }
+    }
+  }
+}
