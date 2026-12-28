@@ -43,6 +43,12 @@ RDT_HEADER_LEN = 32
 RDT_LEN_ADJUST = 16
 RDT_TYPE_VIDEO = 0x11
 
+MIN_HD_IDR_BYTES = 75_000
+WARM_RECAPTURE_DELAY_SEC = 1.5
+WARM_WAKE_SEC = 1.0
+KCP_START_SETTLE_SEC = 0.25
+KCP_GAP_SKIP_SEC = 1.2
+
 MASTER_HOSTS = [f"m{i}.ubianet.com" for i in range(1, 7)]
 FALLBACK_MASTERS: list[tuple[str, int]] = [
     ("175.178.248.245", 10240),  # m1.ubianet.com
@@ -83,6 +89,7 @@ class RawFrameResult:
     total_wire_bytes: int
     duration_sec: float
     relay_used: str
+    had_gap: bool = False
 
 
 @dataclass(slots=True)
@@ -194,6 +201,84 @@ def _contains_idr(chunk: bytes) -> bool:
     )
 
 
+class _KcpStreamReassembler:
+    """Reassembles out-of-order KCP PUSH segments without dropping early sn=0."""
+
+    def __init__(self) -> None:
+        self.pending: dict[int, bytes] = {}
+        self.next_sn: int | None = None
+        self.first_pkt_t: float | None = None
+        self.gap_wait_start: float | None = None
+        self.had_gap: bool = False
+
+    def _flush(self) -> bytes:
+        out = bytearray()
+        while self.next_sn is not None and self.next_sn in self.pending:
+            out.extend(self.pending.pop(self.next_sn))
+            self.next_sn = (self.next_sn + 1) & 0xFFFFFFFF
+        return bytes(out)
+
+    def _update_gap_timer(self, now: float) -> None:
+        if self.next_sn is not None and self.pending:
+            if self.gap_wait_start is None:
+                self.gap_wait_start = now
+        else:
+            self.gap_wait_start = None
+
+    def add_segment(self, sn: int, payload: bytes, now: float) -> bytes:
+        if self.first_pkt_t is None:
+            self.first_pkt_t = now
+        out = b""
+        if self.next_sn is None:
+            self.pending.setdefault(sn, payload)
+            if 0 in self.pending:
+                self.next_sn = 0
+                out = self._flush()
+        elif ((sn - self.next_sn) & 0xFFFFFFFF) < 0x80000000:
+            self.pending.setdefault(sn, payload)
+            out = self._flush()
+        self._update_gap_timer(now)
+        return out
+
+    def check_timeouts(self, now: float) -> bytes:
+        if (
+            self.next_sn is None
+            and self.pending
+            and self.first_pkt_t is not None
+            and (now - self.first_pkt_t) >= KCP_START_SETTLE_SEC
+        ):
+            self.next_sn = min(self.pending.keys())
+            out = self._flush()
+            self._update_gap_timer(now)
+            return out
+        if (
+            self.next_sn is not None
+            and self.pending
+            and self.gap_wait_start is not None
+            and (now - self.gap_wait_start) >= KCP_GAP_SKIP_SEC
+        ):
+            ahead = min(
+                self.pending.keys(),
+                key=lambda s: (s - self.next_sn) & 0xFFFFFFFF,
+            )
+            self.had_gap = True
+            self.next_sn = ahead
+            self.gap_wait_start = None
+            out = self._flush()
+            self._update_gap_timer(now)
+            return out
+        return b""
+
+
+def _is_better_frame(candidate: RawFrameResult, current: RawFrameResult) -> bool:
+    """Return True if candidate is strictly preferable to current."""
+    if not candidate.had_gap and current.had_gap:
+        return True
+    if candidate.had_gap and not current.had_gap:
+        return False
+    return len(candidate.bitstream) > len(current.bitstream)
+
+
 def _grab_idr_once(
     uid: str,
     password: str,
@@ -303,60 +388,15 @@ def _grab_idr_once(
             send(wrap_relay_kcp(kcp_seg, routing_tag), relay_addr)
 
         # Stage 4: assemble KCP PUSH segments in sn order -> RDT -> first IDR
-        pending: dict[int, bytes] = {}
-        next_sn: int | None = None
+        reassembler = _KcpStreamReassembler()
         app_buf = bytearray()
         bitstream = bytearray()
         got_idr = False
-        vid_start = last_ka = last_any = time.monotonic()
+        vid_start = last_ka = time.monotonic()
         sock.settimeout(0.05)
 
-        def _flush_pending() -> None:
-            nonlocal next_sn
-            while next_sn is not None and next_sn in pending:
-                app_buf.extend(pending.pop(next_sn))
-                next_sn = (next_sn + 1) & 0xFFFFFFFF
-
-        while time.monotonic() - vid_start < video_timeout and not got_idr:
-            now = time.monotonic()
-            if now - last_ka >= 1.0:
-                send(keepalive, relay_addr)
-                last_ka = now
-            try:
-                data, _addr = sock.recvfrom(65535)
-                rx_bytes += len(data) + UDP_IPV4_HEADER_BYTES
-            except socket.timeout:
-                if next_sn is not None and pending and (time.monotonic() - last_any) > 0.4:
-                    ahead = min(pending.keys())
-                    if ahead != next_sn:
-                        next_sn = ahead
-                        _flush_pending()
-                continue
-
-            plain = try_decode(data)
-            if len(plain) < 12:
-                continue
-            if struct.unpack_from("<I", plain, 8)[0] != MSG_RELAY_VIDEO:
-                continue
-            last_any = time.monotonic()
-
-            body = plain[16:]
-            off = 0
-            while off + 24 <= len(body):
-                cmd = body[off + 4]
-                seg_len = struct.unpack_from("<I", body, off + 20)[0]
-                if off + 24 + seg_len > len(body) or seg_len > 65535:
-                    break
-                if cmd == 0x51 and seg_len > 0:
-                    sn = struct.unpack_from("<I", body, off + 12)[0]
-                    payload = bytes(body[off + 24 : off + 24 + seg_len])
-                    if next_sn is None:
-                        next_sn = sn
-                    if ((sn - next_sn) & 0xFFFFFFFF) < 0x80000000:
-                        pending.setdefault(sn, payload)
-                off += 24 + seg_len
-
-            _flush_pending()
+        def _drain_app_buf() -> None:
+            nonlocal app_buf, got_idr
             while len(app_buf) >= RDT_HEADER_LEN:
                 utype = struct.unpack_from("<I", app_buf, 0)[0]
                 length = struct.unpack_from("<I", app_buf, 8)[0]
@@ -374,6 +414,52 @@ def _grab_idr_once(
                         got_idr = True
                         break
                 app_buf = app_buf[total:]
+
+        while time.monotonic() - vid_start < video_timeout and not got_idr:
+            now = time.monotonic()
+            if now - last_ka >= 1.0:
+                send(keepalive, relay_addr)
+                last_ka = now
+            try:
+                data, _addr = sock.recvfrom(65535)
+                rx_bytes += len(data) + UDP_IPV4_HEADER_BYTES
+            except socket.timeout:
+                flushed = reassembler.check_timeouts(time.monotonic())
+                if flushed:
+                    app_buf.extend(flushed)
+                    _drain_app_buf()
+                continue
+
+            plain = try_decode(data)
+            if len(plain) < 12:
+                continue
+            if struct.unpack_from("<I", plain, 8)[0] != MSG_RELAY_VIDEO:
+                flushed = reassembler.check_timeouts(time.monotonic())
+                if flushed:
+                    app_buf.extend(flushed)
+                    _drain_app_buf()
+                continue
+
+            pkt_now = time.monotonic()
+            body = plain[16:]
+            off = 0
+            while off + 24 <= len(body):
+                cmd = body[off + 4]
+                seg_len = struct.unpack_from("<I", body, off + 20)[0]
+                if off + 24 + seg_len > len(body) or seg_len > 65535:
+                    break
+                if cmd == 0x51 and seg_len > 0:
+                    sn = struct.unpack_from("<I", body, off + 12)[0]
+                    payload = bytes(body[off + 24 : off + 24 + seg_len])
+                    flushed = reassembler.add_segment(sn, payload, pkt_now)
+                    if flushed:
+                        app_buf.extend(flushed)
+                off += 24 + seg_len
+
+            flushed = reassembler.check_timeouts(pkt_now)
+            if flushed:
+                app_buf.extend(flushed)
+            _drain_app_buf()
 
         # Clean close so the solar camera releases the session immediately
         logout_pkt = encode(build_relay_logout(rsp))
@@ -394,6 +480,7 @@ def _grab_idr_once(
                 total_wire_bytes=tx_bytes + rx_bytes,
                 duration_sec=duration,
                 relay_used=f"{relay_addr[0]}:{relay_addr[1]}",
+                had_gap=reassembler.had_gap,
             ),
             tx_bytes,
             rx_bytes,
@@ -499,6 +586,7 @@ def capture_raw_idr_sync(
     quality: str = QUALITY_HD,
     max_retries: int = 3,
     retry_delay_sec: float = 4.0,
+    warm_recapture_delay_sec: float = WARM_RECAPTURE_DELAY_SEC,
 ) -> RawFrameResult:
     """Capture a single IDR frame over UBIA relay with total wire-byte accounting."""
     preferred_indices = [1, 0] if quality == QUALITY_HD else [0]
@@ -518,11 +606,37 @@ def capture_raw_idr_sync(
             total_tx += tx
             total_rx += rx
             if raw is not None:
-                raw.wire_bytes_tx = total_tx
-                raw.wire_bytes_rx = total_rx
-                raw.total_wire_bytes = total_tx + total_rx
-                raw.duration_sec = time.monotonic() - start_all
-                return raw
+                best = raw
+                if (
+                    quality == QUALITY_HD
+                    and stream_index == 1
+                    and (raw.had_gap or len(raw.bitstream) < MIN_HD_IDR_BYTES)
+                ):
+                    _LOGGER.debug(
+                        "Initial HD IDR for %s looks degraded (bytes=%d, had_gap=%s); "
+                        "attempting one warm recapture",
+                        uid,
+                        len(raw.bitstream),
+                        raw.had_gap,
+                    )
+                    if warm_recapture_delay_sec > 0:
+                        time.sleep(warm_recapture_delay_sec)
+                    warm, w_tx, w_rx = _grab_idr_once(
+                        uid,
+                        password,
+                        stream_index,
+                        wake_sec=WARM_WAKE_SEC,
+                        force_refresh_relays=False,
+                    )
+                    total_tx += w_tx
+                    total_rx += w_rx
+                    if warm is not None and _is_better_frame(warm, raw):
+                        best = warm
+                best.wire_bytes_tx = total_tx
+                best.wire_bytes_rx = total_rx
+                best.total_wire_bytes = total_tx + total_rx
+                best.duration_sec = time.monotonic() - start_all
+                return best
             _LOGGER.debug(
                 "No IDR for %s stream_index=%d (attempt %d/%d)",
                 uid,
